@@ -6,6 +6,7 @@
   "description": "Capture and download voice messages from Messenger and Facebook Messages, including encrypted (E2EE) chats.",
   "permissions": [
     "downloads",
+    "offscreen",
     "storage",
     "tabs",
     "webRequest"

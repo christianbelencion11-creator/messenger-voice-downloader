@@ -2,6 +2,12 @@
 
 const statusPill = document.getElementById('status-pill');
 const captureCount = document.getElementById('capture-count');
+const tabClipsBtn = document.getElementById('tab-clips-btn');
+const tabConverterBtn = document.getElementById('tab-converter-btn');
+const panelClips = document.getElementById('panel-clips');
+const panelConverter = document.getElementById('panel-converter');
+
+const outputFormatSelect = document.getElementById('output-format-select');
 const downloadAllBtn = document.getElementById('download-all-btn');
 const clearBtn = document.getElementById('clear-btn');
 const emptyState = document.getElementById('empty-state');
@@ -10,8 +16,25 @@ const clipsList = document.getElementById('clips-list');
 const saveAsToggle = document.getElementById('save-as-toggle');
 const footerMsg = document.getElementById('footer-msg');
 
+// Converter tab elements
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const selectedFileCard = document.getElementById('selected-file-card');
+const selectedFileName = document.getElementById('selected-file-name');
+const selectedFileMeta = document.getElementById('selected-file-meta');
+const convTargetFormat = document.getElementById('conv-target-format');
+const bitrateField = document.getElementById('bitrate-field');
+const convBitrate = document.getElementById('conv-bitrate');
+const convProgressWrap = document.getElementById('conv-progress-wrap');
+const convProgressBar = document.getElementById('conv-progress-bar');
+const convStatusText = document.getElementById('conv-status-text');
+const convertBtn = document.getElementById('convert-btn');
+const convResultWrap = document.getElementById('conv-result-wrap');
+const convPreviewAudio = document.getElementById('conv-preview-audio');
+
 let currentTabId = null;
 let currentClips = [];
+let selectedLocalFile = null;
 
 function isMessengerTab(url) {
   if (!url) return false;
@@ -46,12 +69,31 @@ function setFooterFeedback(text) {
   footerMsg.textContent = text;
 }
 
+function switchTab(tab) {
+  const isClips = tab === 'clips';
+  tabClipsBtn.classList.toggle('active', isClips);
+  tabClipsBtn.setAttribute('aria-selected', String(isClips));
+  tabConverterBtn.classList.toggle('active', !isClips);
+  tabConverterBtn.setAttribute('aria-selected', String(!isClips));
+  panelClips.classList.toggle('hidden', !isClips);
+  panelConverter.classList.toggle('hidden', isClips);
+}
+
+function buildButtonLabel(format) {
+  if (format === 'original') return 'Download';
+  return `Save ${format.toUpperCase()}`;
+}
+
 async function downloadClip(clip, btnEl) {
   if (!clip?.url) return;
+  const targetFormat = outputFormatSelect.value || 'mp3';
+  const originalLabel = buildButtonLabel(targetFormat);
+
   if (btnEl) {
     btnEl.disabled = true;
-    btnEl.textContent = 'Saving...';
+    btnEl.textContent = targetFormat === 'original' ? 'Saving...' : 'Converting...';
   }
+
   try {
     const res = await chrome.runtime.sendMessage({
       type: 'DOWNLOAD_AUDIO',
@@ -59,7 +101,8 @@ async function downloadClip(clip, btnEl) {
         url: clip.url,
         ext: clip.ext || 'm4a',
         timestamp: clip.timestamp,
-        titleHint: clip.titleHint || ''
+        titleHint: clip.titleHint || '',
+        targetFormat
       }
     });
     if (res?.ok) {
@@ -76,7 +119,7 @@ async function downloadClip(clip, btnEl) {
     if (btnEl) {
       setTimeout(() => {
         btnEl.disabled = false;
-        btnEl.textContent = 'Download';
+        btnEl.textContent = buildButtonLabel(outputFormatSelect.value || 'mp3');
       }, 1400);
     }
   }
@@ -99,6 +142,8 @@ function renderClips(clips) {
   emptyState.classList.add('hidden');
   clipsList.classList.remove('hidden');
 
+  const chosenFormat = outputFormatSelect.value || 'mp3';
+
   for (let i = 0; i < currentClips.length; i++) {
     const clip = currentClips[i];
     const li = document.createElement('li');
@@ -120,7 +165,11 @@ function renderClips(clips) {
 
     const extBadge = document.createElement('span');
     extBadge.className = 'badge badge-ext';
-    extBadge.textContent = (clip.ext || 'm4a').toUpperCase();
+    const srcExt = (clip.ext || 'm4a').toUpperCase();
+    extBadge.textContent =
+      chosenFormat !== 'original' && chosenFormat.toUpperCase() !== srcExt
+        ? `${srcExt} → ${chosenFormat.toUpperCase()}`
+        : srcExt;
     badges.appendChild(extBadge);
 
     if (clip.isEncryptedDecrypted) {
@@ -145,8 +194,8 @@ function renderClips(clips) {
 
     const dlBtn = document.createElement('button');
     dlBtn.type = 'button';
-    dlBtn.className = 'btn btn-primary';
-    dlBtn.textContent = 'Download';
+    dlBtn.className = 'btn btn-primary clip-dl-btn';
+    dlBtn.textContent = buildButtonLabel(chosenFormat);
     dlBtn.addEventListener('click', () => {
       void downloadClip(clip, dlBtn);
     });
@@ -155,7 +204,6 @@ function renderClips(clips) {
     top.appendChild(dlBtn);
     li.appendChild(top);
 
-    // Inline preview audio player
     const audio = document.createElement('audio');
     audio.className = 'clip-audio';
     audio.controls = true;
@@ -185,6 +233,13 @@ async function loadState() {
   const settingsRes = await chrome.runtime.sendMessage({ type: 'GET_SETTINGS' });
   if (settingsRes?.ok && settingsRes.settings) {
     saveAsToggle.checked = Boolean(settingsRes.settings.saveAs);
+    outputFormatSelect.value = settingsRes.settings.outputFormat || 'mp3';
+    convBitrate.value = String(settingsRes.settings.mp3Bitrate || 192);
+    setFooterFeedback(
+      outputFormatSelect.value === 'original'
+        ? 'Format: Original'
+        : `Default: ${outputFormatSelect.value.toUpperCase()}`
+    );
   }
 
   if (currentTabId !== null) {
@@ -198,10 +253,24 @@ async function loadState() {
   }
 }
 
+tabClipsBtn.addEventListener('click', () => switchTab('clips'));
+tabConverterBtn.addEventListener('click', () => switchTab('converter'));
+
+outputFormatSelect.addEventListener('change', async () => {
+  const outputFormat = outputFormatSelect.value;
+  await chrome.runtime.sendMessage({
+    type: 'UPDATE_SETTINGS',
+    settings: { outputFormat }
+  });
+  setFooterFeedback(outputFormat === 'original' ? 'Saving original format' : `Saving as ${outputFormat.toUpperCase()}`);
+  renderClips(currentClips);
+});
+
 downloadAllBtn.addEventListener('click', async () => {
   if (!currentClips.length) return;
+  const targetFormat = outputFormatSelect.value || 'mp3';
   downloadAllBtn.disabled = true;
-  downloadAllBtn.textContent = 'Saving...';
+  downloadAllBtn.textContent = targetFormat === 'original' ? 'Saving...' : 'Converting...';
   let savedCount = 0;
 
   for (const clip of currentClips) {
@@ -212,7 +281,8 @@ downloadAllBtn.addEventListener('click', async () => {
           url: clip.url,
           ext: clip.ext || 'm4a',
           timestamp: clip.timestamp,
-          titleHint: clip.titleHint || ''
+          titleHint: clip.titleHint || '',
+          targetFormat
         }
       });
       if (res?.ok) savedCount++;
@@ -247,6 +317,112 @@ saveAsToggle.addEventListener('change', async () => {
 openMessengerBtn.addEventListener('click', async () => {
   await chrome.tabs.create({ url: 'https://www.messenger.com/' });
   window.close();
+});
+
+// Built-in Audio Converter Logic
+function setSelectedFile(file) {
+  if (!file) return;
+  selectedLocalFile = file;
+  selectedFileName.textContent = file.name;
+  selectedFileMeta.textContent = `${formatBytes(file.size)} • ${file.type || 'audio file'}`;
+  selectedFileCard.classList.remove('hidden');
+  convProgressWrap.classList.add('hidden');
+  convResultWrap.classList.add('hidden');
+  convProgressBar.style.width = '0%';
+  convertBtn.disabled = false;
+}
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    fileInput.click();
+  }
+});
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files?.[0]) {
+    setSelectedFile(fileInput.files[0]);
+  }
+});
+
+dropZone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropZone.classList.add('drag-over');
+});
+
+dropZone.addEventListener('dragleave', () => {
+  dropZone.classList.remove('drag-over');
+});
+
+dropZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer?.files?.[0];
+  if (file) setSelectedFile(file);
+});
+
+convTargetFormat.addEventListener('change', () => {
+  const isMp3 = convTargetFormat.value === 'mp3';
+  bitrateField.classList.toggle('hidden', !isMp3);
+});
+
+convertBtn.addEventListener('click', async () => {
+  if (!selectedLocalFile) return;
+
+  const targetFormat = convTargetFormat.value || 'mp3';
+  const bitrate = Number(convBitrate.value) || 192;
+
+  convertBtn.disabled = true;
+  convertBtn.textContent = 'Converting...';
+  convProgressWrap.classList.remove('hidden');
+  convProgressBar.style.width = '12%';
+  convStatusText.textContent = 'Decoding audio...';
+
+  try {
+    const buf = await selectedLocalFile.arrayBuffer();
+    const result = await window.MVDAudioConverter.convertAudio({
+      arrayBuffer: buf,
+      targetFormat,
+      bitrate,
+      onProgress: (ratio) => {
+        const pct = Math.max(15, Math.min(100, Math.round(ratio * 100)));
+        convProgressBar.style.width = `${pct}%`;
+        convStatusText.textContent = `Encoding ${targetFormat.toUpperCase()}... ${pct}%`;
+      }
+    });
+
+    convPreviewAudio.src = result.dataUrl;
+    convResultWrap.classList.remove('hidden');
+    convStatusText.textContent = `Done (${formatBytes(result.size)}) — saving...`;
+
+    const baseName = selectedLocalFile.name.replace(/\.[^.]+$/, '') || 'converted_audio';
+    const safeBase = baseName.replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim() || 'converted_audio';
+    const outFilename = `${safeBase}.${result.ext}`;
+
+    const dlRes = await chrome.runtime.sendMessage({
+      type: 'DOWNLOAD_AUDIO',
+      payload: {
+        url: result.dataUrl,
+        ext: result.ext,
+        filename: outFilename,
+        alreadyConverted: true
+      }
+    });
+
+    if (dlRes?.ok) {
+      convStatusText.textContent = `Saved ${outFilename} (${formatBytes(result.size)})`;
+      setFooterFeedback(`Converted to ${result.ext.toUpperCase()}`);
+    } else {
+      convStatusText.textContent = dlRes?.error || 'Failed to save converted file';
+    }
+  } catch (err) {
+    convStatusText.textContent = err?.message || 'Could not decode this audio file';
+    setFooterFeedback('Conversion failed');
+  } finally {
+    convertBtn.disabled = false;
+    convertBtn.textContent = 'Convert & Save';
+  }
 });
 
 document.addEventListener('DOMContentLoaded', () => {

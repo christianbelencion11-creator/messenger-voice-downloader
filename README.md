@@ -1,14 +1,16 @@
 # Messenger Voice Message Downloader (VoiceSaver)
 
-A Manifest V3 Chrome/Edge/Brave/Opera browser extension that captures and downloads voice messages from **Messenger (`messenger.com`)** and **Facebook Messages (`facebook.com/messages`)**, including **end-to-end encrypted (E2EE)** chats.
+A Manifest V3 Chrome/Edge/Brave/Opera browser extension that captures, converts, and downloads voice messages from **Messenger (`messenger.com`)** and **Facebook Messages (`facebook.com/messages`)**, including **end-to-end encrypted (E2EE)** chats.
 
-## Why This Works (Multi-Layer Capture)
+## Features
 
-Modern Messenger uses multiple audio delivery mechanisms depending on whether a chat is standard or E2EE:
-- **E2EE / Decrypted Blobs**: Intercepts `URL.createObjectURL`, `HTMLMediaElement.play`/`src`, `AudioContext.decodeAudioData`, and `MediaSource`/`SourceBuffer` in the page's `MAIN` world (`document_start`) to capture decrypted audio bytes directly with magic-byte format detection (`.m4a`, `.ogg`, `.mp3`, `.webm`, `.wav`, `.aac`).
-- **CDN Streams**: Intercepts `fetch`, `XMLHttpRequest`, and `chrome.webRequest.onHeadersReceived` for `fbsbx.com` / `fbcdn.net` audio clips.
-- **Inline Download Button**: Injects a clean download button directly next to voice message players on Messenger, which can auto-capture & download with one click.
-- **Popup Audio Manager**: Preview captured voice clips inside the extension popup before downloading, download individual clips or all clips at once, and optionally toggle "Save As".
+- **Defaults to MP3 (192 kbps)**: Messenger sends voice messages as `.m4a`/`.ogg` under the hood — VoiceSaver automatically converts them locally to **MP3** by default (or switch to **WAV** or **Original M4A/OGG** anytime).
+- **Built-in Audio Converter Tab**: Drag & drop or browse any local `.m4a`, `.mp4`, `.ogg`, `.opus`, `.webm`, `.aac`, `.wav`, `.flac`, or `.mp3` file and convert it offline to **MP3** (128 / 192 / 320 kbps) or **WAV**.
+- **Multi-Layer Audio Capture (E2EE + Regular)**:
+  - Hooks `URL.createObjectURL`, `HTMLMediaElement.play`/`src`, `AudioContext.decodeAudioData`, and `MediaSource`/`SourceBuffer` in the `MAIN` world (`document_start`).
+  - Intercepts direct CDN streams (`fbsbx.com` / `fbcdn.net`) via `fetch`, `XHR`, and `chrome.webRequest`.
+- **Inline Download Button**: Adds a **Download (`⬇`)** button right next to voice message players in Messenger.
+- **100% Local & Private**: Decoding and MP3/WAV encoding run completely offline inside the browser (`AudioContext` + bundled `lamejs`).
 
 ## Installation (Load Unpacked)
 
@@ -20,8 +22,9 @@ Modern Messenger uses multiple audio delivery mechanisms depending on whether a 
 ## How to Use
 
 1. Open a conversation on [messenger.com](https://www.messenger.com/) or [facebook.com/messages](https://www.facebook.com/messages).
-2. Click the **Download (`⬇`)** button injected next to any voice message, **or** click **Play** on the voice message and open the **VoiceSaver** extension icon in your toolbar.
-3. Click **Download** (or **Download All**) to save the audio file (`.m4a` / `.ogg` / `.mp3` / `.webm`).
+2. Click the **Download (`⬇`)** button injected next to any voice message, **or** click **Play** on the voice message and open the **VoiceSaver** popup.
+3. Choose **MP3**, **WAV**, or **Original** in the **Save as** dropdown.
+4. To convert existing `.m4a` or `.ogg` files on your computer, switch to the **Audio Converter** tab inside the popup.
 
 ## Project Structure
 
@@ -43,6 +46,13 @@ messenger-voice-downloader/
     │   └── content.js
     ├── injected/
     │   └── interceptor.js
+    ├── lib/
+    │   ├── audio-converter.js
+    │   ├── lame.min.js
+    │   └── lamejs-LICENSE.txt
+    ├── offscreen/
+    │   ├── offscreen.html
+    │   └── offscreen.js
     └── popup/
         ├── popup.css
         ├── popup.html

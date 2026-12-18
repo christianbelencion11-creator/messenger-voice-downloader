@@ -171,8 +171,50 @@ async function getSettings() {
   const data = await chrome.storage.local.get(SETTINGS_KEY);
   return {
     saveAs: false,
+    outputFormat: 'mp3',
+    mp3Bitrate: 192,
     ...(data[SETTINGS_KEY] || {})
   };
+}
+
+let offscreenCreating = null;
+
+async function ensureOffscreenDocument() {
+  const offscreenUrl = chrome.runtime.getURL('src/offscreen/offscreen.html');
+  const existing = await chrome.runtime.getContexts({
+    contextTypes: ['OFFSCREEN_DOCUMENT'],
+    documentUrls: [offscreenUrl]
+  });
+  if (existing.length > 0) return;
+
+  if (offscreenCreating) {
+    await offscreenCreating;
+    return;
+  }
+
+  offscreenCreating = chrome.offscreen.createDocument({
+    url: 'src/offscreen/offscreen.html',
+    reasons: ['AUDIO_PLAYBACK'],
+    justification: 'Decode Messenger audio clips and encode them to MP3 or WAV locally.'
+  });
+  try {
+    await offscreenCreating;
+  } finally {
+    offscreenCreating = null;
+  }
+}
+
+async function convertViaOffscreen(url, targetFormat, bitrate) {
+  await ensureOffscreenDocument();
+  const response = await chrome.runtime.sendMessage({
+    target: 'OFFSCREEN_CONVERTER',
+    type: 'CONVERT_AUDIO',
+    payload: { url, targetFormat, bitrate }
+  });
+  if (!response?.ok || !response.dataUrl) {
+    throw new Error(response?.error || 'Audio conversion failed');
+  }
+  return response;
 }
 
 // Non-blocking webRequest header inspection for direct CDN audio streams
@@ -249,6 +291,8 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.target === 'OFFSCREEN_CONVERTER') return false;
+
   (async () => {
     try {
       switch (message?.type) {
@@ -280,19 +324,41 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
 
         case 'DOWNLOAD_AUDIO': {
-          const { url, ext, timestamp, titleHint, filename } = message.payload || {};
+          const { url, ext, timestamp, titleHint, filename, targetFormat, bitrate, alreadyConverted } =
+            message.payload || {};
           if (!url) {
             sendResponse({ ok: false, error: 'Missing audio URL' });
             break;
           }
           const settings = await getSettings();
-          const finalName = filename || formatFilename(ext, timestamp, titleHint);
+          const chosenFormat = (targetFormat || settings.outputFormat || 'mp3').toLowerCase();
+          const sourceExt = (ext || 'm4a').toLowerCase();
+
+          let downloadUrl = url;
+          let finalExt = sourceExt;
+
+          if (
+            !alreadyConverted &&
+            chosenFormat !== 'original' &&
+            sourceExt !== chosenFormat &&
+            (chosenFormat === 'mp3' || chosenFormat === 'wav')
+          ) {
+            const converted = await convertViaOffscreen(
+              url,
+              chosenFormat,
+              Number(bitrate) || Number(settings.mp3Bitrate) || 192
+            );
+            downloadUrl = converted.dataUrl;
+            finalExt = converted.ext;
+          }
+
+          const finalName = filename || formatFilename(finalExt, timestamp, titleHint);
           const downloadId = await chrome.downloads.download({
-            url,
+            url: downloadUrl,
             filename: finalName,
             saveAs: Boolean(settings.saveAs)
           });
-          sendResponse({ ok: true, downloadId, filename: finalName });
+          sendResponse({ ok: true, downloadId, filename: finalName, format: finalExt });
           break;
         }
 

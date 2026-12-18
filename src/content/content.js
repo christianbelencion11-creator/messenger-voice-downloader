@@ -261,13 +261,17 @@
     // If this bubble already maps to a direct <audio src="https://...">
     const directSrc = audioEl?.currentSrc || audioEl?.src;
     if (directSrc && directSrc.startsWith('http')) {
-      btn.classList.add('mvd-done');
-      btn.innerHTML = CHECK_SVG;
-      await downloadCapture({ url: directSrc, ext: 'm4a', timestamp: Date.now() });
-      setTimeout(() => {
-        btn.classList.remove('mvd-done');
-        btn.innerHTML = DOWNLOAD_SVG;
-      }, 2000);
+      btn.classList.add('mvd-loading');
+      const ok = await downloadCapture({ url: directSrc, ext: 'm4a', timestamp: Date.now() });
+      btn.classList.remove('mvd-loading');
+      if (ok) {
+        btn.classList.add('mvd-done');
+        btn.innerHTML = CHECK_SVG;
+        setTimeout(() => {
+          btn.classList.remove('mvd-done');
+          btn.innerHTML = DOWNLOAD_SVG;
+        }, 2000);
+      }
       return;
     }
 
@@ -279,13 +283,17 @@
         ext: container.dataset.mvdExt || 'm4a',
         timestamp: Date.now()
       };
-      btn.classList.add('mvd-done');
-      btn.innerHTML = CHECK_SVG;
-      await downloadCapture(matched);
-      setTimeout(() => {
-        btn.classList.remove('mvd-done');
-        btn.innerHTML = DOWNLOAD_SVG;
-      }, 2000);
+      btn.classList.add('mvd-loading');
+      const ok = await downloadCapture(matched);
+      btn.classList.remove('mvd-loading');
+      if (ok) {
+        btn.classList.add('mvd-done');
+        btn.innerHTML = CHECK_SVG;
+        setTimeout(() => {
+          btn.classList.remove('mvd-done');
+          btn.innerHTML = DOWNLOAD_SVG;
+        }, 2000);
+      }
       return;
     }
 

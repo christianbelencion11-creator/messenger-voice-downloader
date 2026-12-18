@@ -13,51 +13,123 @@
         <img src="../../icons/icon-32.png" alt="VoiceSaver icon" class="brand-icon" width="28" height="28">
         <div>
           <h1 class="title">VoiceSaver</h1>
-          <p class="subtitle">Messenger Voice Downloader</p>
+          <p class="subtitle">Messenger Voice Downloader &amp; Converter</p>
         </div>
       </div>
       <span id="status-pill" class="status-pill">Checking...</span>
     </header>
 
-    <section class="toolbar">
-      <div class="count-wrap">
-        <span id="capture-count" class="count-badge">0</span>
-        <span class="count-label">Captured clips</span>
-      </div>
-      <div class="toolbar-actions">
-        <button id="download-all-btn" class="btn btn-primary" type="button" disabled>Download All</button>
-        <button id="clear-btn" class="btn btn-ghost" type="button" disabled>Clear</button>
-      </div>
-    </section>
+    <nav class="tabs" role="tablist">
+      <button id="tab-clips-btn" class="tab-btn active" type="button" role="tab" aria-selected="true">
+        Voice Clips <span id="capture-count" class="count-badge">0</span>
+      </button>
+      <button id="tab-converter-btn" class="tab-btn" type="button" role="tab" aria-selected="false">
+        Audio Converter
+      </button>
+    </nav>
 
-    <main id="clips-container" class="clips-container">
-      <div id="empty-state" class="empty-state">
-        <div class="empty-icon" aria-hidden="true">
-          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
-            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-            <line x1="12" x2="12" y1="19" y2="22"></line>
-          </svg>
+    <!-- TAB 1: CAPTURED VOICE CLIPS -->
+    <div id="panel-clips" class="tab-panel">
+      <section class="toolbar">
+        <label class="format-picker" for="output-format-select">
+          <span>Save as:</span>
+          <select id="output-format-select" class="select-input">
+            <option value="mp3">MP3 (Popular)</option>
+            <option value="wav">WAV (Lossless)</option>
+            <option value="original">Original (M4A/OGG)</option>
+          </select>
+        </label>
+        <div class="toolbar-actions">
+          <button id="download-all-btn" class="btn btn-primary" type="button" disabled>Download All</button>
+          <button id="clear-btn" class="btn btn-ghost" type="button" disabled>Clear</button>
         </div>
-        <h2>No voice messages captured yet</h2>
-        <p>
-          Open a chat on <strong>messenger.com</strong> or <strong>facebook.com/messages</strong>, then click
-          <strong>Play</strong> on any voice message (or click the <strong>Download</strong> button beside it).
-        </p>
-        <button id="open-messenger-btn" class="btn btn-secondary hidden" type="button">Open Messenger</button>
+      </section>
+
+      <main id="clips-container" class="clips-container">
+        <div id="empty-state" class="empty-state">
+          <div class="empty-icon" aria-hidden="true">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" x2="12" y1="19" y2="22"></line>
+            </svg>
+          </div>
+          <h2>No voice messages captured yet</h2>
+          <p>
+            Open a chat on <strong>messenger.com</strong> or <strong>facebook.com/messages</strong>, then click
+            <strong>Play</strong> on any voice message (or click the <strong>Download</strong> button beside it).
+          </p>
+          <button id="open-messenger-btn" class="btn btn-secondary hidden" type="button">Open Messenger</button>
+        </div>
+        <ul id="clips-list" class="clips-list hidden"></ul>
+      </main>
+    </div>
+
+    <!-- TAB 2: BUILT-IN AUDIO CONVERTER -->
+    <div id="panel-converter" class="tab-panel hidden">
+      <div class="converter-body">
+        <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Select or drop an audio file to convert">
+          <input id="file-input" type="file" accept="audio/*,.m4a,.mp4,.ogg,.opus,.webm,.aac,.wav,.mp3,.flac" class="hidden">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" x2="12" y1="3" y2="15"></line>
+          </svg>
+          <div id="drop-label" class="drop-title">Drop audio file here or click to browse</div>
+          <div class="drop-sub">Supports M4A, MP4, OGG, WebM, AAC, WAV, FLAC, MP3</div>
+        </div>
+
+        <div id="selected-file-card" class="selected-file hidden">
+          <div class="selected-file-name" id="selected-file-name"></div>
+          <div class="selected-file-meta" id="selected-file-meta"></div>
+        </div>
+
+        <div class="converter-controls">
+          <div class="field">
+            <label for="conv-target-format">Convert to</label>
+            <select id="conv-target-format" class="select-input full-width">
+              <option value="mp3">MP3 (Most Popular)</option>
+              <option value="wav">WAV (Lossless PCM)</option>
+            </select>
+          </div>
+          <div class="field" id="bitrate-field">
+            <label for="conv-bitrate">MP3 Quality</label>
+            <select id="conv-bitrate" class="select-input full-width">
+              <option value="128">128 kbps (Compact)</option>
+              <option value="192" selected>192 kbps (Recommended)</option>
+              <option value="320">320 kbps (High)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="conv-progress-wrap" class="progress-wrap hidden">
+          <div class="progress-track">
+            <div id="conv-progress-bar" class="progress-bar"></div>
+          </div>
+          <span id="conv-status-text" class="progress-text">Ready</span>
+        </div>
+
+        <button id="convert-btn" class="btn btn-primary convert-btn" type="button" disabled>
+          Convert &amp; Save
+        </button>
+
+        <div id="conv-result-wrap" class="conv-result hidden">
+          <audio id="conv-preview-audio" class="clip-audio" controls></audio>
+        </div>
       </div>
-      <ul id="clips-list" class="clips-list hidden"></ul>
-    </main>
+    </div>
 
     <footer class="footer">
       <label class="toggle-label" for="save-as-toggle">
         <input type="checkbox" id="save-as-toggle">
-        <span>Ask where to save (Save As)</span>
+        <span>Ask where to save</span>
       </label>
-      <span id="footer-msg" class="footer-msg">Supports E2EE &amp; regular chats</span>
+      <span id="footer-msg" class="footer-msg">Default: MP3 (192 kbps)</span>
     </footer>
   </div>
 
+  <script src="../lib/lame.min.js"></script>
+  <script src="../lib/audio-converter.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
