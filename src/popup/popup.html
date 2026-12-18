@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Messenger Voice Downloader</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img src="../../icons/icon-32.png" alt="VoiceSaver icon" class="brand-icon" width="28" height="28">
+        <div>
+          <h1 class="title">VoiceSaver</h1>
+          <p class="subtitle">Messenger Voice Downloader</p>
+        </div>
+      </div>
+      <span id="status-pill" class="status-pill">Checking...</span>
+    </header>
+
+    <section class="toolbar">
+      <div class="count-wrap">
+        <span id="capture-count" class="count-badge">0</span>
+        <span class="count-label">Captured clips</span>
+      </div>
+      <div class="toolbar-actions">
+        <button id="download-all-btn" class="btn btn-primary" type="button" disabled>Download All</button>
+        <button id="clear-btn" class="btn btn-ghost" type="button" disabled>Clear</button>
+      </div>
+    </section>
+
+    <main id="clips-container" class="clips-container">
+      <div id="empty-state" class="empty-state">
+        <div class="empty-icon" aria-hidden="true">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+            <line x1="12" x2="12" y1="19" y2="22"></line>
+          </svg>
+        </div>
+        <h2>No voice messages captured yet</h2>
+        <p>
+          Open a chat on <strong>messenger.com</strong> or <strong>facebook.com/messages</strong>, then click
+          <strong>Play</strong> on any voice message (or click the <strong>Download</strong> button beside it).
+        </p>
+        <button id="open-messenger-btn" class="btn btn-secondary hidden" type="button">Open Messenger</button>
+      </div>
+      <ul id="clips-list" class="clips-list hidden"></ul>
+    </main>
+
+    <footer class="footer">
+      <label class="toggle-label" for="save-as-toggle">
+        <input type="checkbox" id="save-as-toggle">
+        <span>Ask where to save (Save As)</span>
+      </label>
+      <span id="footer-msg" class="footer-msg">Supports E2EE &amp; regular chats</span>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
